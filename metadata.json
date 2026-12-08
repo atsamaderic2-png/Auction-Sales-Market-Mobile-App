@@ -1,0 +1,6 @@
+{
+  "name": "AuctionMarket",
+  "description": "Bilingual (EN/FR) service contract auction marketplace with AI CNI/selfie verification, Cameroon company registry validation, real-time bidding, QR-legalized contracts, escrow payments, encrypted chat, and admin controls.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,387 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized platform administrator record.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "name": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" }
+      },
+      "required": ["uid", "email", "name", "createdAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Verified or pending Client or Company account profile.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "accountType": { "type": "string", "enum": ["CLIENT", "COMPANY"] },
+        "verificationStatus": { "type": "string", "enum": ["PENDING_AI", "PENDING_PAYMENT", "VERIFIED", "REJECTED"] },
+        "name": { "type": "string" },
+        "email": { "type": "string" },
+        "phone": { "type": "string" },
+        "location": { "type": "string" },
+        "cniNumber": { "type": "string" },
+        "cniFrontHash": { "type": "string" },
+        "cniBackHash": { "type": "string" },
+        "selfieHash": { "type": "string" },
+        "aiConfidenceScore": { "type": "integer" },
+        "aiVerificationSummary": { "type": "string" },
+        "companyCategory": { "type": "string" },
+        "rccmNumber": { "type": "string" },
+        "poBox": { "type": "string" },
+        "taxpayerNumber": { "type": "string" },
+        "representativeName": { "type": "string" },
+        "registrationFeePaid": { "type": "boolean" },
+        "preferredLanguage": { "type": "string", "enum": ["EN", "FR"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "accountType",
+        "verificationStatus",
+        "name",
+        "email",
+        "phone",
+        "location",
+        "aiConfidenceScore",
+        "aiVerificationSummary",
+        "registrationFeePaid",
+        "preferredLanguage",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CameroonCompanyRegistry": {
+      "title": "CameroonCompanyRegistry",
+      "description": "Official Cameroon RCCM/NIU company registry record used to validate company signups.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "category": { "type": "string" },
+        "rccmNumber": { "type": "string" },
+        "poBox": { "type": "string" },
+        "location": { "type": "string" },
+        "email": { "type": "string" },
+        "taxpayerNumber": { "type": "string" },
+        "representative": { "type": "string" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "name",
+        "category",
+        "rccmNumber",
+        "poBox",
+        "location",
+        "email",
+        "taxpayerNumber",
+        "representative",
+        "active",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ServiceContract": {
+      "title": "ServiceContract",
+      "description": "Client-created service contract sold in a category-scoped live auction starting at 10,000 FCFA.",
+      "type": "object",
+      "properties": {
+        "clientUid": { "type": "string" },
+        "clientName": { "type": "string" },
+        "clientLocation": { "type": "string" },
+        "clientCni": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "category": { "type": "string" },
+        "durationText": { "type": "string" },
+        "clientPayPackageFcfa": { "type": "integer" },
+        "initialPriceFcfa": { "type": "integer" },
+        "currentPriceFcfa": { "type": "integer" },
+        "bidCount": { "type": "integer" },
+        "highestBidderUid": { "type": "string" },
+        "highestBidderName": { "type": "string" },
+        "highestBidderRccm": { "type": "string" },
+        "highestBidderNiu": { "type": "string" },
+        "highestBidderEmail": { "type": "string" },
+        "highestBidderLocation": { "type": "string" },
+        "auctionDeadlineMillis": { "type": "integer" },
+        "status": { "type": "string", "enum": ["OPEN", "AWAITING_PAYMENT", "PAID_LEGALIZED", "CANCELLED"] },
+        "winnerPaid": { "type": "boolean" },
+        "paymentDeadlineMillis": { "type": "integer" },
+        "rejectedBidderUids": { "type": "array" },
+        "legalizedHash": { "type": "string" },
+        "qrPayload": { "type": "string" },
+        "legalizedAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "clientUid",
+        "clientName",
+        "clientLocation",
+        "clientCni",
+        "title",
+        "description",
+        "category",
+        "durationText",
+        "clientPayPackageFcfa",
+        "initialPriceFcfa",
+        "currentPriceFcfa",
+        "bidCount",
+        "auctionDeadlineMillis",
+        "status",
+        "winnerPaid",
+        "rejectedBidderUids",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AuctionBid": {
+      "title": "AuctionBid",
+      "description": "Real-time bid placed by a verified company in a matching service contract market.",
+      "type": "object",
+      "properties": {
+        "contractId": { "type": "string" },
+        "bidderUid": { "type": "string" },
+        "bidderName": { "type": "string" },
+        "bidderCategory": { "type": "string" },
+        "bidderRccm": { "type": "string" },
+        "bidderNiu": { "type": "string" },
+        "bidderEmail": { "type": "string" },
+        "bidderLocation": { "type": "string" },
+        "amountFcfa": { "type": "integer" },
+        "status": { "type": "string", "enum": ["ACTIVE", "OUTBID", "WON_AWAITING_PAYMENT", "PAID", "FORFEITED"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "contractId",
+        "bidderUid",
+        "bidderName",
+        "bidderCategory",
+        "bidderRccm",
+        "bidderNiu",
+        "bidderEmail",
+        "bidderLocation",
+        "amountFcfa",
+        "status",
+        "createdAt"
+      ]
+    },
+    "ContractChat": {
+      "title": "ContractChat",
+      "description": "Private chat thread created strictly when a company buys and pays for a client contract.",
+      "type": "object",
+      "properties": {
+        "contractId": { "type": "string" },
+        "clientUid": { "type": "string" },
+        "clientName": { "type": "string" },
+        "companyUid": { "type": "string" },
+        "companyName": { "type": "string" },
+        "participantUids": { "type": "array" },
+        "contractTitle": { "type": "string" },
+        "lastMessage": { "type": "string" },
+        "lastUpdatedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "contractId",
+        "clientUid",
+        "clientName",
+        "companyUid",
+        "companyName",
+        "participantUids",
+        "contractTitle",
+        "lastMessage",
+        "lastUpdatedAt",
+        "createdAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Message in a paid contract chat; the first message is always the printable legalized contract document.",
+      "type": "object",
+      "properties": {
+        "contractId": { "type": "string" },
+        "senderUid": { "type": "string" },
+        "senderName": { "type": "string" },
+        "messageType": { "type": "string", "enum": ["CONTRACT_DOCUMENT", "TEXT", "CALL_EVENT"] },
+        "text": { "type": "string" },
+        "participantUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "contractId",
+        "senderUid",
+        "senderName",
+        "messageType",
+        "text",
+        "participantUids",
+        "createdAt"
+      ]
+    },
+    "CallSession": {
+      "title": "CallSession",
+      "description": "In-app voice or video call signaling session between chat participants.",
+      "type": "object",
+      "properties": {
+        "contractId": { "type": "string" },
+        "callerUid": { "type": "string" },
+        "callerName": { "type": "string" },
+        "calleeUid": { "type": "string" },
+        "calleeName": { "type": "string" },
+        "participantUids": { "type": "array" },
+        "callType": { "type": "string", "enum": ["VOICE", "VIDEO"] },
+        "status": { "type": "string", "enum": ["RINGING", "CONNECTED", "ENDED", "DECLINED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "contractId",
+        "callerUid",
+        "callerName",
+        "calleeUid",
+        "calleeName",
+        "participantUids",
+        "callType",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PaymentTransaction": {
+      "title": "PaymentTransaction",
+      "description": "Recorded payment transaction via Card, MTN MoMo, or Orange Money.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "purpose": { "type": "string", "enum": ["CLIENT_REGISTRATION", "COMPANY_REGISTRATION", "CONTRACT_PURCHASE"] },
+        "contractId": { "type": "string" },
+        "amountFcfa": { "type": "integer" },
+        "paymentMethod": { "type": "string", "enum": ["CARD", "MTN_MOMO", "ORANGE_MONEY"] },
+        "maskedAccount": { "type": "string" },
+        "referenceCode": { "type": "string" },
+        "status": { "type": "string", "enum": ["SUCCESS", "FAILED"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "userName",
+        "purpose",
+        "amountFcfa",
+        "paymentMethod",
+        "maskedAccount",
+        "referenceCode",
+        "status",
+        "createdAt"
+      ]
+    },
+    "AppNotification": {
+      "title": "AppNotification",
+      "description": "User-targeted or admin broadcast notification.",
+      "type": "object",
+      "properties": {
+        "targetUid": { "type": "string" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "notifType": { "type": "string", "enum": ["ADMIN_BROADCAST", "CONTRACT_WON", "OUTBID", "CASCADE_OFFER", "ACCOUNT_VERIFIED", "PAYMENT"] },
+        "relatedContractId": { "type": "string" },
+        "readByUids": { "type": "array" },
+        "senderUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "targetUid",
+        "title",
+        "body",
+        "notifType",
+        "readByUids",
+        "senderUid",
+        "createdAt"
+      ]
+    },
+    "ProfileChangeRequest": {
+      "title": "ProfileChangeRequest",
+      "description": "Account modification request requiring Admin validation before applying.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "currentName": { "type": "string" },
+        "requestedName": { "type": "string" },
+        "requestedPhone": { "type": "string" },
+        "requestedLocation": { "type": "string" },
+        "requestedEmail": { "type": "string" },
+        "requestedRepresentative": { "type": "string" },
+        "reason": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED"] },
+        "adminNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "currentName",
+        "requestedName",
+        "requestedPhone",
+        "requestedLocation",
+        "requestedEmail",
+        "reason",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Admin authorization table."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Verified Client and Company profiles."
+    },
+    "/cameroon_registry/{registryId}": {
+      "schema": { "$ref": "#/entities/CameroonCompanyRegistry" },
+      "description": "Cameroon national company registry lookup table."
+    },
+    "/contracts/{contractId}": {
+      "schema": { "$ref": "#/entities/ServiceContract" },
+      "description": "Service contracts and real-time auction markets."
+    },
+    "/contracts/{contractId}/bids/{bidId}": {
+      "schema": { "$ref": "#/entities/AuctionBid" },
+      "description": "Real-time company bids per contract."
+    },
+    "/chats/{contractId}": {
+      "schema": { "$ref": "#/entities/ContractChat" },
+      "description": "Private chat rooms unlocked only after contract purchase."
+    },
+    "/chats/{contractId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Chat messages including the initial printable contract document."
+    },
+    "/calls/{callId}": {
+      "schema": { "$ref": "#/entities/CallSession" },
+      "description": "Voice and video call signaling sessions."
+    },
+    "/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/PaymentTransaction" },
+      "description": "All payment transactions across Card, MTN MoMo, and Orange Money."
+    },
+    "/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/AppNotification" },
+      "description": "System and Admin notifications."
+    },
+    "/profile_change_requests/{reqId}": {
+      "schema": { "$ref": "#/entities/ProfileChangeRequest" },
+      "description": "Pending user profile modification requests awaiting Admin approval."
+    }
+  }
+}

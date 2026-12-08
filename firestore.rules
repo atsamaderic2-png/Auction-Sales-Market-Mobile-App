@@ -1,0 +1,489 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        ('email' in request.auth.token &&
+         request.auth.token.email == 'atsamaderic2@gmail.com' &&
+         'email_verified' in request.auth.token &&
+         request.auth.token.email_verified == true) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- ENTITY VALIDATION BLUEPRINTS ---
+    function isValidAdminUser(data) {
+      return data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+             data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.accountType in ['CLIENT', 'COMPANY'] &&
+             data.verificationStatus in ['PENDING_AI', 'PENDING_PAYMENT', 'VERIFIED', 'REJECTED'] &&
+             data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+             data.phone is string && data.phone.size() >= 6 && data.phone.size() <= 30 &&
+             data.location is string && data.location.size() >= 2 && data.location.size() <= 120 &&
+             (!('cniNumber' in data) || (data.cniNumber is string && data.cniNumber.size() <= 40)) &&
+             (!('cniFrontHash' in data) || (data.cniFrontHash is string && data.cniFrontHash.size() <= 128)) &&
+             (!('cniBackHash' in data) || (data.cniBackHash is string && data.cniBackHash.size() <= 128)) &&
+             (!('selfieHash' in data) || (data.selfieHash is string && data.selfieHash.size() <= 128)) &&
+             data.aiConfidenceScore is int && data.aiConfidenceScore >= 0 && data.aiConfidenceScore <= 100 &&
+             data.aiVerificationSummary is string && data.aiVerificationSummary.size() <= 600 &&
+             (!('companyCategory' in data) || (data.companyCategory is string && data.companyCategory.size() <= 80)) &&
+             (!('rccmNumber' in data) || (data.rccmNumber is string && data.rccmNumber.size() <= 60)) &&
+             (!('poBox' in data) || (data.poBox is string && data.poBox.size() <= 60)) &&
+             (!('taxpayerNumber' in data) || (data.taxpayerNumber is string && data.taxpayerNumber.size() <= 60)) &&
+             (!('representativeName' in data) || (data.representativeName is string && data.representativeName.size() <= 120)) &&
+             data.registrationFeePaid is bool &&
+             data.preferredLanguage in ['EN', 'FR'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidRegistryCompany(data) {
+      return data.name is string && data.name.size() >= 2 && data.name.size() <= 140 &&
+             data.category is string && data.category.size() >= 2 && data.category.size() <= 80 &&
+             data.rccmNumber is string && data.rccmNumber.size() >= 3 && data.rccmNumber.size() <= 60 &&
+             data.poBox is string && data.poBox.size() >= 1 && data.poBox.size() <= 60 &&
+             data.location is string && data.location.size() >= 2 && data.location.size() <= 120 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+             data.taxpayerNumber is string && data.taxpayerNumber.size() >= 3 && data.taxpayerNumber.size() <= 60 &&
+             data.representative is string && data.representative.size() >= 2 && data.representative.size() <= 120 &&
+             data.active is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidContract(data) {
+      return data.clientUid is string && data.clientUid.size() >= 1 && data.clientUid.size() <= 128 &&
+             data.clientName is string && data.clientName.size() >= 2 && data.clientName.size() <= 120 &&
+             data.clientLocation is string && data.clientLocation.size() >= 2 && data.clientLocation.size() <= 120 &&
+             data.clientCni is string && data.clientCni.size() >= 1 && data.clientCni.size() <= 40 &&
+             data.title is string && data.title.size() >= 3 && data.title.size() <= 140 &&
+             data.description is string && data.description.size() >= 10 && data.description.size() <= 2500 &&
+             data.category is string && data.category.size() >= 2 && data.category.size() <= 80 &&
+             data.durationText is string && data.durationText.size() >= 2 && data.durationText.size() <= 80 &&
+             data.clientPayPackageFcfa is int && data.clientPayPackageFcfa >= 10000 &&
+             data.initialPriceFcfa is int && data.initialPriceFcfa == 10000 &&
+             data.currentPriceFcfa is int && data.currentPriceFcfa >= 10000 &&
+             data.bidCount is int && data.bidCount >= 0 &&
+             (!('highestBidderUid' in data) || (data.highestBidderUid is string && data.highestBidderUid.size() <= 128)) &&
+             (!('highestBidderName' in data) || (data.highestBidderName is string && data.highestBidderName.size() <= 140)) &&
+             (!('highestBidderRccm' in data) || (data.highestBidderRccm is string && data.highestBidderRccm.size() <= 60)) &&
+             (!('highestBidderNiu' in data) || (data.highestBidderNiu is string && data.highestBidderNiu.size() <= 60)) &&
+             (!('highestBidderEmail' in data) || (data.highestBidderEmail is string && data.highestBidderEmail.size() <= 160)) &&
+             (!('highestBidderLocation' in data) || (data.highestBidderLocation is string && data.highestBidderLocation.size() <= 120)) &&
+             data.auctionDeadlineMillis is int && data.auctionDeadlineMillis > 0 &&
+             data.status in ['OPEN', 'AWAITING_PAYMENT', 'PAID_LEGALIZED', 'CANCELLED'] &&
+             data.winnerPaid is bool &&
+             (!('paymentDeadlineMillis' in data) || data.paymentDeadlineMillis is int) &&
+             data.rejectedBidderUids is list && data.rejectedBidderUids.size() <= 50 &&
+             (data.rejectedBidderUids.size() == 0 || data.rejectedBidderUids[0] is string) &&
+             (!('legalizedHash' in data) || (data.legalizedHash is string && data.legalizedHash.size() <= 128)) &&
+             (!('qrPayload' in data) || (data.qrPayload is string && data.qrPayload.size() <= 1000)) &&
+             (!('legalizedAtMillis' in data) || data.legalizedAtMillis is int) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBid(data) {
+      return data.contractId is string && data.contractId.size() >= 1 && data.contractId.size() <= 128 &&
+             data.bidderUid is string && data.bidderUid.size() >= 1 && data.bidderUid.size() <= 128 &&
+             data.bidderName is string && data.bidderName.size() >= 2 && data.bidderName.size() <= 140 &&
+             data.bidderCategory is string && data.bidderCategory.size() >= 2 && data.bidderCategory.size() <= 80 &&
+             data.bidderRccm is string && data.bidderRccm.size() >= 1 && data.bidderRccm.size() <= 60 &&
+             data.bidderNiu is string && data.bidderNiu.size() >= 1 && data.bidderNiu.size() <= 60 &&
+             data.bidderEmail is string && data.bidderEmail.size() >= 3 && data.bidderEmail.size() <= 160 &&
+             data.bidderLocation is string && data.bidderLocation.size() >= 2 && data.bidderLocation.size() <= 120 &&
+             data.amountFcfa is int && data.amountFcfa >= 10000 &&
+             data.status in ['ACTIVE', 'OUTBID', 'WON_AWAITING_PAYMENT', 'PAID', 'FORFEITED'] &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidChat(data) {
+      return data.contractId is string && data.contractId.size() >= 1 && data.contractId.size() <= 128 &&
+             data.clientUid is string && data.clientUid.size() >= 1 && data.clientUid.size() <= 128 &&
+             data.clientName is string && data.clientName.size() >= 2 && data.clientName.size() <= 120 &&
+             data.companyUid is string && data.companyUid.size() >= 1 && data.companyUid.size() <= 128 &&
+             data.companyName is string && data.companyName.size() >= 2 && data.companyName.size() <= 140 &&
+             data.participantUids is list && data.participantUids.size() == 2 &&
+             data.participantUids[0] is string && data.participantUids[1] is string &&
+             data.contractTitle is string && data.contractTitle.size() >= 2 && data.contractTitle.size() <= 140 &&
+             data.lastMessage is string && data.lastMessage.size() <= 1000 &&
+             isValidTimestamp(data.lastUpdatedAt) &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidMessage(data) {
+      return data.contractId is string && data.contractId.size() >= 1 && data.contractId.size() <= 128 &&
+             data.senderUid is string && data.senderUid.size() >= 1 && data.senderUid.size() <= 128 &&
+             data.senderName is string && data.senderName.size() >= 2 && data.senderName.size() <= 140 &&
+             data.messageType in ['CONTRACT_DOCUMENT', 'TEXT', 'CALL_EVENT'] &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 6000 &&
+             data.participantUids is list && data.participantUids.size() == 2 &&
+             data.participantUids[0] is string && data.participantUids[1] is string &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidCall(data) {
+      return data.contractId is string && data.contractId.size() >= 1 && data.contractId.size() <= 128 &&
+             data.callerUid is string && data.callerUid.size() >= 1 && data.callerUid.size() <= 128 &&
+             data.callerName is string && data.callerName.size() >= 2 && data.callerName.size() <= 140 &&
+             data.calleeUid is string && data.calleeUid.size() >= 1 && data.calleeUid.size() <= 128 &&
+             data.calleeName is string && data.calleeName.size() >= 2 && data.calleeName.size() <= 140 &&
+             data.participantUids is list && data.participantUids.size() == 2 &&
+             data.participantUids[0] is string && data.participantUids[1] is string &&
+             data.callType in ['VOICE', 'VIDEO'] &&
+             data.status in ['RINGING', 'CONNECTED', 'ENDED', 'DECLINED'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTransaction(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.userName is string && data.userName.size() >= 2 && data.userName.size() <= 140 &&
+             data.purpose in ['CLIENT_REGISTRATION', 'COMPANY_REGISTRATION', 'CONTRACT_PURCHASE'] &&
+             (!('contractId' in data) || (data.contractId is string && data.contractId.size() <= 128)) &&
+             data.amountFcfa is int && data.amountFcfa > 0 &&
+             data.paymentMethod in ['CARD', 'MTN_MOMO', 'ORANGE_MONEY'] &&
+             data.maskedAccount is string && data.maskedAccount.size() >= 2 && data.maskedAccount.size() <= 80 &&
+             data.referenceCode is string && data.referenceCode.size() >= 4 && data.referenceCode.size() <= 80 &&
+             data.status in ['SUCCESS', 'FAILED'] &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidNotification(data) {
+      return data.targetUid is string && data.targetUid.size() >= 1 && data.targetUid.size() <= 128 &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+             data.body is string && data.body.size() >= 2 && data.body.size() <= 1000 &&
+             data.notifType in ['ADMIN_BROADCAST', 'CONTRACT_WON', 'OUTBID', 'CASCADE_OFFER', 'ACCOUNT_VERIFIED', 'PAYMENT'] &&
+             (!('relatedContractId' in data) || (data.relatedContractId is string && data.relatedContractId.size() <= 128)) &&
+             data.readByUids is list && data.readByUids.size() <= 500 &&
+             (data.readByUids.size() == 0 || data.readByUids[0] is string) &&
+             data.senderUid is string && data.senderUid.size() >= 1 && data.senderUid.size() <= 128 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidProfileChangeRequest(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.currentName is string && data.currentName.size() >= 2 && data.currentName.size() <= 120 &&
+             data.requestedName is string && data.requestedName.size() >= 2 && data.requestedName.size() <= 120 &&
+             data.requestedPhone is string && data.requestedPhone.size() >= 6 && data.requestedPhone.size() <= 30 &&
+             data.requestedLocation is string && data.requestedLocation.size() >= 2 && data.requestedLocation.size() <= 120 &&
+             data.requestedEmail is string && data.requestedEmail.size() >= 3 && data.requestedEmail.size() <= 160 &&
+             (!('requestedRepresentative' in data) || (data.requestedRepresentative is string && data.requestedRepresentative.size() <= 120)) &&
+             data.reason is string && data.reason.size() >= 3 && data.reason.size() <= 500 &&
+             data.status in ['PENDING', 'APPROVED', 'REJECTED'] &&
+             (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 500)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // --- COLLECTION RULES ---
+
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && (request.auth.uid == adminId || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(adminId) && isValidAdminUser(incoming());
+      allow delete: if isAdmin() && isValidId(adminId);
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn() && isValidId(userId) && isValidUserProfile(incoming()) && (
+        isAdmin() || (
+          request.auth.uid == userId &&
+          incoming().userId == request.auth.uid &&
+          incoming().keys().hasAll(['userId', 'accountType', 'verificationStatus', 'name', 'email', 'phone', 'location', 'aiConfidenceScore', 'aiVerificationSummary', 'registrationFeePaid', 'preferredLanguage', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'accountType', 'verificationStatus', 'name', 'email', 'phone', 'location', 'cniNumber', 'cniFrontHash', 'cniBackHash', 'selfieHash', 'aiConfidenceScore', 'aiVerificationSummary', 'companyCategory', 'rccmNumber', 'poBox', 'taxpayerNumber', 'representativeName', 'registrationFeePaid', 'preferredLanguage', 'createdAt', 'updatedAt'])
+        )
+      );
+
+      // Verified users CANNOT self-modify account fields; only Admin can modify after verification.
+      // Exception: preferredLanguage toggle, or completing initial onboarding before VERIFIED.
+      allow update: if isSignedIn() && isValidId(userId) && isValidUserProfile(incoming()) && (
+        isAdmin() || (
+          request.auth.uid == userId &&
+          incoming().userId == existing().userId &&
+          incoming().accountType == existing().accountType &&
+          incoming().createdAt == existing().createdAt &&
+          (
+            (existing().verificationStatus != 'VERIFIED' &&
+             incoming().diff(existing()).affectedKeys().hasOnly([
+               'verificationStatus', 'cniFrontHash', 'cniBackHash', 'selfieHash',
+               'aiConfidenceScore', 'aiVerificationSummary', 'registrationFeePaid',
+               'preferredLanguage', 'updatedAt'
+             ])) ||
+            (existing().verificationStatus == 'VERIFIED' &&
+             incoming().diff(existing()).affectedKeys().hasOnly(['preferredLanguage', 'updatedAt']))
+          )
+        )
+      );
+
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    match /cameroon_registry/{registryId} {
+      allow get: if isSignedIn() && isValidId(registryId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(registryId) && isValidRegistryCompany(incoming()) &&
+                       incoming().keys().hasAll(['name', 'category', 'rccmNumber', 'poBox', 'location', 'email', 'taxpayerNumber', 'representative', 'active', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['name', 'category', 'rccmNumber', 'poBox', 'location', 'email', 'taxpayerNumber', 'representative', 'active', 'createdAt', 'updatedAt']);
+      allow update: if isAdmin() && isValidId(registryId) && isValidRegistryCompany(incoming()) &&
+                       incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(registryId);
+    }
+
+    match /contracts/{contractId} {
+      allow get: if isSignedIn() && isValidId(contractId);
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        resource.data.status == 'OPEN' ||
+        resource.data.clientUid == request.auth.uid ||
+        resource.data.highestBidderUid == request.auth.uid
+      );
+
+      allow create: if isSignedIn() && isValidId(contractId) && isValidContract(incoming()) && (
+        isAdmin() || (
+          incoming().clientUid == request.auth.uid &&
+          incoming().initialPriceFcfa == 10000 &&
+          incoming().currentPriceFcfa == 10000 &&
+          incoming().status == 'OPEN' &&
+          incoming().bidCount == 0 &&
+          incoming().winnerPaid == false &&
+          incoming().keys().hasAll(['clientUid', 'clientName', 'clientLocation', 'clientCni', 'title', 'description', 'category', 'durationText', 'clientPayPackageFcfa', 'initialPriceFcfa', 'currentPriceFcfa', 'bidCount', 'auctionDeadlineMillis', 'status', 'winnerPaid', 'rejectedBidderUids', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['clientUid', 'clientName', 'clientLocation', 'clientCni', 'title', 'description', 'category', 'durationText', 'clientPayPackageFcfa', 'initialPriceFcfa', 'currentPriceFcfa', 'bidCount', 'highestBidderUid', 'highestBidderName', 'highestBidderRccm', 'highestBidderNiu', 'highestBidderEmail', 'highestBidderLocation', 'auctionDeadlineMillis', 'status', 'winnerPaid', 'paymentDeadlineMillis', 'rejectedBidderUids', 'legalizedHash', 'qrPayload', 'legalizedAtMillis', 'createdAt', 'updatedAt'])
+        )
+      );
+
+      allow update: if isSignedIn() && isValidId(contractId) && isValidContract(incoming()) && (
+        isAdmin() || (
+          incoming().clientUid == existing().clientUid &&
+          incoming().initialPriceFcfa == existing().initialPriceFcfa &&
+          incoming().createdAt == existing().createdAt && (
+            // Action 1: Verified company places higher bid
+            (existing().status == 'OPEN' &&
+             incoming().status == 'OPEN' &&
+             incoming().currentPriceFcfa > existing().currentPriceFcfa &&
+             incoming().highestBidderUid == request.auth.uid &&
+             incoming().bidCount == existing().bidCount + 1 &&
+             incoming().diff(existing()).affectedKeys().hasOnly([
+               'currentPriceFcfa', 'bidCount', 'highestBidderUid', 'highestBidderName',
+               'highestBidderRccm', 'highestBidderNiu', 'highestBidderEmail',
+               'highestBidderLocation', 'updatedAt'
+             ])) ||
+            // Action 2: Auction concludes -> AWAITING_PAYMENT
+            (existing().status == 'OPEN' &&
+             incoming().status == 'AWAITING_PAYMENT' &&
+             existing().bidCount > 0 &&
+             (existing().clientUid == request.auth.uid || existing().highestBidderUid == request.auth.uid) &&
+             incoming().diff(existing()).affectedKeys().hasOnly(['status', 'paymentDeadlineMillis', 'updatedAt'])) ||
+            // Action 3: Highest bidder pays -> PAID_LEGALIZED
+            (existing().status == 'AWAITING_PAYMENT' &&
+             existing().highestBidderUid == request.auth.uid &&
+             incoming().status == 'PAID_LEGALIZED' &&
+             incoming().winnerPaid == true &&
+             incoming().diff(existing()).affectedKeys().hasOnly([
+               'status', 'winnerPaid', 'legalizedHash', 'qrPayload', 'legalizedAtMillis', 'updatedAt'
+             ])) ||
+            // Action 4: Non-payment cascade to next highest bidder (or back to OPEN/CANCELLED if none left)
+            (existing().status == 'AWAITING_PAYMENT' &&
+             (existing().clientUid == request.auth.uid || existing().highestBidderUid == request.auth.uid) &&
+             incoming().diff(existing()).affectedKeys().hasOnly([
+               'status', 'currentPriceFcfa', 'highestBidderUid', 'highestBidderName',
+               'highestBidderRccm', 'highestBidderNiu', 'highestBidderEmail',
+               'highestBidderLocation', 'rejectedBidderUids', 'paymentDeadlineMillis', 'updatedAt'
+             ])) ||
+            // Action 5: Client cancels open contract with zero bids
+            (existing().status == 'OPEN' &&
+             existing().bidCount == 0 &&
+             existing().clientUid == request.auth.uid &&
+             incoming().status == 'CANCELLED' &&
+             incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+          )
+        )
+      );
+
+      allow delete: if isAdmin() && isValidId(contractId);
+
+      match /bids/{bidId} {
+        allow get: if isSignedIn() && isValidId(contractId) && isValidId(bidId);
+        allow list: if isSignedIn() && (isAdmin() || resource.data.contractId == contractId);
+        allow create: if isSignedIn() && isValidId(contractId) && isValidId(bidId) && isValidBid(incoming()) && (
+          isAdmin() || (
+            incoming().bidderUid == request.auth.uid &&
+            incoming().contractId == contractId &&
+            incoming().keys().hasAll(['contractId', 'bidderUid', 'bidderName', 'bidderCategory', 'bidderRccm', 'bidderNiu', 'bidderEmail', 'bidderLocation', 'amountFcfa', 'status', 'createdAt']) &&
+            incoming().keys().hasOnly(['contractId', 'bidderUid', 'bidderName', 'bidderCategory', 'bidderRccm', 'bidderNiu', 'bidderEmail', 'bidderLocation', 'amountFcfa', 'status', 'createdAt'])
+          )
+        );
+        allow update: if isSignedIn() && isValidId(contractId) && isValidId(bidId) && isValidBid(incoming()) && (
+          isAdmin() || (
+            incoming().contractId == existing().contractId &&
+            incoming().bidderUid == existing().bidderUid &&
+            incoming().amountFcfa == existing().amountFcfa &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status'])
+          )
+        );
+        allow delete: if isAdmin() && isValidId(contractId) && isValidId(bidId);
+      }
+    }
+
+    match /chats/{contractId} {
+      allow get: if isSignedIn() && isValidId(contractId) && (isAdmin() || request.auth.uid in existing().participantUids);
+      allow list: if isSignedIn() && (isAdmin() || request.auth.uid in resource.data.participantUids);
+
+      // Chat creation strictly enforced: contract MUST be PAID_LEGALIZED and winnerPaid == true
+      allow create: if isSignedIn() && isValidId(contractId) && isValidChat(incoming()) && (
+        isAdmin() || (
+          incoming().contractId == contractId &&
+          request.auth.uid in incoming().participantUids &&
+          getAfter(/databases/$(database)/documents/contracts/$(contractId)).data.status == 'PAID_LEGALIZED' &&
+          getAfter(/databases/$(database)/documents/contracts/$(contractId)).data.winnerPaid == true &&
+          getAfter(/databases/$(database)/documents/contracts/$(contractId)).data.clientUid == incoming().clientUid &&
+          getAfter(/databases/$(database)/documents/contracts/$(contractId)).data.highestBidderUid == incoming().companyUid &&
+          incoming().keys().hasAll(['contractId', 'clientUid', 'clientName', 'companyUid', 'companyName', 'participantUids', 'contractTitle', 'lastMessage', 'lastUpdatedAt', 'createdAt']) &&
+          incoming().keys().hasOnly(['contractId', 'clientUid', 'clientName', 'companyUid', 'companyName', 'participantUids', 'contractTitle', 'lastMessage', 'lastUpdatedAt', 'createdAt'])
+        )
+      );
+
+      allow update: if isSignedIn() && isValidId(contractId) && isValidChat(incoming()) && (
+        isAdmin() || (
+          request.auth.uid in existing().participantUids &&
+          incoming().participantUids == existing().participantUids &&
+          incoming().contractId == existing().contractId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['lastMessage', 'lastUpdatedAt'])
+        )
+      );
+
+      allow delete: if isAdmin() && isValidId(contractId);
+
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(contractId) && isValidId(messageId) && (isAdmin() || request.auth.uid in existing().participantUids);
+        allow list: if isSignedIn() && (isAdmin() || request.auth.uid in resource.data.participantUids);
+        allow create: if isSignedIn() && isValidId(contractId) && isValidId(messageId) && isValidMessage(incoming()) && (
+          isAdmin() || (
+            incoming().contractId == contractId &&
+            incoming().senderUid == request.auth.uid &&
+            request.auth.uid in incoming().participantUids &&
+            existsAfter(/databases/$(database)/documents/chats/$(contractId)) &&
+            incoming().keys().hasAll(['contractId', 'senderUid', 'senderName', 'messageType', 'text', 'participantUids', 'createdAt']) &&
+            incoming().keys().hasOnly(['contractId', 'senderUid', 'senderName', 'messageType', 'text', 'participantUids', 'createdAt'])
+          )
+        );
+        allow update, delete: if isAdmin() && isValidId(contractId) && isValidId(messageId);
+      }
+    }
+
+    match /calls/{callId} {
+      allow get: if isSignedIn() && isValidId(callId) && (isAdmin() || request.auth.uid in existing().participantUids);
+      allow list: if isSignedIn() && (isAdmin() || request.auth.uid in resource.data.participantUids);
+      allow create: if isSignedIn() && isValidId(callId) && isValidCall(incoming()) && (
+        isAdmin() || (
+          incoming().callerUid == request.auth.uid &&
+          request.auth.uid in incoming().participantUids &&
+          exists(/databases/$(database)/documents/chats/$(incoming().contractId)) &&
+          incoming().keys().hasAll(['contractId', 'callerUid', 'callerName', 'calleeUid', 'calleeName', 'participantUids', 'callType', 'status', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['contractId', 'callerUid', 'callerName', 'calleeUid', 'calleeName', 'participantUids', 'callType', 'status', 'createdAt', 'updatedAt'])
+        )
+      );
+      allow update: if isSignedIn() && isValidId(callId) && isValidCall(incoming()) && (
+        isAdmin() || (
+          request.auth.uid in existing().participantUids &&
+          incoming().callerUid == existing().callerUid &&
+          incoming().calleeUid == existing().calleeUid &&
+          incoming().contractId == existing().contractId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        )
+      );
+      allow delete: if isAdmin() && isValidId(callId);
+    }
+
+    match /transactions/{txId} {
+      allow get: if isSignedIn() && isValidId(txId) && (isAdmin() || existing().userId == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(txId) && isValidTransaction(incoming()) && (
+        isAdmin() || (
+          incoming().userId == request.auth.uid &&
+          incoming().keys().hasAll(['userId', 'userName', 'purpose', 'amountFcfa', 'paymentMethod', 'maskedAccount', 'referenceCode', 'status', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'userName', 'purpose', 'contractId', 'amountFcfa', 'paymentMethod', 'maskedAccount', 'referenceCode', 'status', 'createdAt'])
+        )
+      );
+      allow update, delete: if isAdmin() && isValidId(txId);
+    }
+
+    match /notifications/{notifId} {
+      allow get: if isSignedIn() && isValidId(notifId) && (isAdmin() || existing().targetUid == request.auth.uid || existing().targetUid == 'ALL');
+      allow list: if isSignedIn() && (isAdmin() || resource.data.targetUid == request.auth.uid || resource.data.targetUid == 'ALL');
+      allow create: if isSignedIn() && isValidId(notifId) && isValidNotification(incoming()) && (
+        isAdmin() || (
+          incoming().senderUid == request.auth.uid &&
+          incoming().targetUid != 'ALL' &&
+          incoming().notifType != 'ADMIN_BROADCAST' &&
+          incoming().keys().hasAll(['targetUid', 'title', 'body', 'notifType', 'readByUids', 'senderUid', 'createdAt']) &&
+          incoming().keys().hasOnly(['targetUid', 'title', 'body', 'notifType', 'relatedContractId', 'readByUids', 'senderUid', 'createdAt'])
+        )
+      );
+      allow update: if isSignedIn() && isValidId(notifId) && isValidNotification(incoming()) && (
+        isAdmin() || (
+          (existing().targetUid == request.auth.uid || existing().targetUid == 'ALL') &&
+          incoming().targetUid == existing().targetUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['readByUids'])
+        )
+      );
+      allow delete: if isAdmin() && isValidId(notifId);
+    }
+
+    match /profile_change_requests/{reqId} {
+      allow get: if isSignedIn() && isValidId(reqId) && (isAdmin() || existing().userId == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(reqId) && isValidProfileChangeRequest(incoming()) && (
+        isAdmin() || (
+          incoming().userId == request.auth.uid &&
+          incoming().status == 'PENDING' &&
+          incoming().keys().hasAll(['userId', 'currentName', 'requestedName', 'requestedPhone', 'requestedLocation', 'requestedEmail', 'reason', 'status', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'currentName', 'requestedName', 'requestedPhone', 'requestedLocation', 'requestedEmail', 'requestedRepresentative', 'reason', 'status', 'adminNote', 'createdAt', 'updatedAt'])
+        )
+      );
+      allow update, delete: if isAdmin() && isValidId(reqId);
+    }
+  }
+}
